@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>克卜勒橢圓軌道模擬</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#e9eff6;
+    --panel:#ffffff;
+    --panel-soft:#f2f7fb;
+    --ink:#123a5f;
+    --ink-soft:#4a6480;
+    --teal:#0e7c86;
+    --teal-soft:#e0f2f3;
+    --orange:#d96c1e;
+    --orange-soft:#fdf0e3;
+    --line:#cfdde9;
+    --shadow:0 10px 34px rgba(18,58,95,.12);
+    --btn-ink:#ffffff;
+    --good:#177245;
+    --good-soft:#e2f3e8;
+    --bad:#b3402a;
+    --bad-soft:#fbe9e4;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a1524;
+      --panel:#12233c;
+      --panel-soft:#0e1d33;
+      --ink:#eaf2fb;
+      --ink-soft:#a9c0d8;
+      --teal:#2bb3bf;
+      --teal-soft:#123a42;
+      --orange:#f59a4e;
+      --orange-soft:#3a2a18;
+      --line:#27405f;
+      --shadow:0 10px 34px rgba(0,0,0,.4);
+      --btn-ink:#06222b;
+      --good:#5fd598;
+      --good-soft:#14352a;
+      --bad:#ff9a82;
+      --bad-soft:#3d211a;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:1320px;margin:0 auto;padding:28px 28px 40px}
+  header{margin:4px 2px 22px}
+  .eyebrow{font-size:17px;font-weight:700;letter-spacing:.14em;color:var(--teal);margin:0 0 6px}
+  h1{font-size:clamp(34px,4.6vw,54px);font-weight:900;line-height:1.15;margin:0;letter-spacing:.01em}
+  .subtitle{font-size:clamp(17px,2vw,21px);color:var(--ink-soft);margin:10px 0 0;line-height:1.6}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:26px;align-items:start}
+
+  /* ---------- 畫布 ---------- */
+  .stage{
+    background:radial-gradient(120% 120% at 50% 42%,#17365e 0%,#0c1f3c 55%,#071426 100%);
+    border-radius:22px;
+    box-shadow:var(--shadow);
+    padding:18px 18px 14px;
+  }
+  canvas{display:block;width:100%;aspect-ratio:4/3;max-height:72vh;margin:0 auto}
+  .stage-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:10px 4px 2px;color:#dcebfb;
+  }
+  .orbit-name{font-size:clamp(18px,2.2vw,23px);font-weight:700}
+  .orbit-name .tag{
+    display:inline-block;background:rgba(43,179,191,.22);color:#8fe6ee;border:1px solid rgba(143,230,238,.45);
+    border-radius:999px;padding:2px 14px;margin-right:10px;font-size:.82em;font-weight:700;vertical-align:2px;
+  }
+  .elapsed{font-size:clamp(16px,2vw,20px);color:#a9c6e4;font-variant-numeric:tabular-nums}
+  .elapsed strong{color:#eaf4ff}
+  .stage-note{font-size:14px;color:#93aecb;margin:4px 4px 6px;line-height:1.6}
+  button{font-family:inherit;cursor:pointer}
+  .stage-tools{display:flex;gap:10px;flex-wrap:wrap;padding:6px 4px 4px}
+  .tool-btn{
+    min-height:48px;padding:9px 20px;border-radius:999px;border:1.5px solid rgba(220,235,251,.5);
+    background:transparent;color:#eaf4ff;font-size:17px;font-weight:700;
+  }
+  .tool-btn:hover{background:rgba(220,235,251,.12)}
+  .tool-btn[aria-pressed="true"]{background:rgba(43,179,191,.3);border-color:#8fe6ee;color:#d9fbff}
+  button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+
+  /* ---------- 右側控制 ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:26px 28px}
+  .panel + .panel{margin-top:22px}
+  .panel h2{font-size:21px;font-weight:900;margin:0 0 16px;letter-spacing:.02em}
+
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .preset{
+    min-height:68px;padding:10px 6px;border-radius:16px;border:2px solid var(--line);
+    background:var(--panel-soft);color:var(--ink);font-size:19px;font-weight:700;line-height:1.35;
+  }
+  .preset small{display:block;font-size:14px;font-weight:500;color:var(--ink-soft);margin-top:2px;font-variant-numeric:tabular-nums}
+  .preset:hover{border-color:var(--teal)}
+  .preset[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:var(--btn-ink)}
+  .preset[aria-pressed="true"] small{color:inherit;opacity:.85}
+
+  .slider-block{margin-top:26px}
+  .slider-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .slider-line label{font-size:21px;font-weight:900}
+  .slider-value{font-size:clamp(28px,3.2vw,38px);font-weight:900;color:var(--teal);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .slider-hint{font-size:16px;color:var(--ink-soft);margin-top:2px;line-height:1.55}
+  input[type="range"]{
+    -webkit-appearance:none;appearance:none;width:100%;height:52px;background:transparent;margin:6px 0 0;cursor:pointer;
+    --fill:50%;
+  }
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:12px;border-radius:999px;
+    background:linear-gradient(to right,var(--teal) 0,var(--teal) var(--fill),var(--line) var(--fill),var(--line) 100%);
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:38px;height:38px;border-radius:50%;
+    background:var(--panel);border:4px solid var(--teal);margin-top:-13px;
+    box-shadow:0 3px 10px rgba(0,0,0,.25);
+  }
+  input[type="range"]::-moz-range-track{height:12px;border-radius:999px;background:var(--line)}
+  input[type="range"]::-moz-range-progress{height:12px;border-radius:999px;background:var(--teal)}
+  input[type="range"]::-moz-range-thumb{
+    width:30px;height:30px;border-radius:50%;background:var(--panel);border:4px solid var(--teal);
+    box-shadow:0 3px 10px rgba(0,0,0,.25);
+  }
+  input[type="range"]:focus-visible{outline:3px solid var(--orange);outline-offset:4px;border-radius:12px}
+  .slider-ends{display:flex;justify-content:space-between;font-size:15px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+
+  /* ---------- 數值 ---------- */
+  .readouts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .readout{background:var(--panel-soft);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+  .readout .r-label{font-size:16px;font-weight:700;color:var(--ink-soft);letter-spacing:.04em}
+  .readout .r-num{font-size:clamp(26px,3vw,34px);font-weight:900;line-height:1.25;font-variant-numeric:tabular-nums}
+  .readout .r-num .unit{font-size:.55em;font-weight:700;color:var(--ink-soft);margin-left:4px}
+  .readout.hot{background:var(--orange-soft);border-color:transparent}
+  .readout.cool{background:var(--teal-soft);border-color:transparent}
+  .readout .r-sub{font-size:16px;color:var(--ink-soft);font-variant-numeric:tabular-nums;line-height:1.5}
+  .masked{letter-spacing:.1em;color:var(--orange)}
+
+  /* ---------- 先猜再看 ---------- */
+  .quiz-panel{margin-top:26px}
+  .quiz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .quiz-card{background:var(--panel-soft);border:1.5px solid var(--line);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column}
+  .quiz-card.active{border-color:var(--orange)}
+  .quiz-q{font-size:20px;font-weight:900;line-height:1.55;margin:0 0 6px}
+  .quiz-setup{font-size:16px;color:var(--ink-soft);line-height:1.6;margin:0 0 14px}
+  .quiz-options{display:none;flex-direction:column;gap:10px;margin-top:2px}
+  .quiz-card.active .quiz-options,.quiz-card.done .quiz-options{display:flex}
+  .quiz-opt{
+    min-height:52px;padding:10px 16px;border-radius:14px;border:2px solid var(--line);
+    background:var(--panel);color:var(--ink);font-size:19px;font-weight:700;text-align:left;
+    font-variant-numeric:tabular-nums;
+  }
+  .quiz-opt:hover:not(:disabled){border-color:var(--teal)}
+  .quiz-opt:disabled{cursor:default;opacity:.85}
+  .quiz-opt.correct{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+  .quiz-opt.wrong{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+  .quiz-feedback{display:none;font-size:17px;line-height:1.7;margin:14px 0 0}
+  .quiz-card.done .quiz-feedback{display:block}
+  .quiz-feedback strong{color:var(--teal)}
+  .start-btn{
+    margin-top:auto;min-height:52px;padding:10px 20px;border-radius:999px;border:none;
+    background:var(--orange);color:#fff;font-size:18px;font-weight:900;
+  }
+  .start-btn:hover{filter:brightness(1.07)}
+  .quiz-card.active .start-btn,.quiz-card.done .start-btn{background:transparent;color:var(--ink-soft);border:1.5px solid var(--line);font-weight:700}
+
+  /* ---------- 三定律 ---------- */
+  .laws{margin-top:26px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .law{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:20px 24px}
+  .law h3{margin:0 0 8px;font-size:19px;font-weight:900;color:var(--teal)}
+  .law p{margin:0;font-size:17px;line-height:1.75;color:var(--ink)}
+  .law .formula{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  @media (max-width:1020px){
+    .layout{grid-template-columns:1fr}
+    .quiz-grid{grid-template-columns:1fr}
+    .laws{grid-template-columns:1fr}
+  }
+  @media (max-width:560px){
+    main{padding:20px 14px 32px}
+    canvas{aspect-ratio:1/1}
+    .panel{padding:20px 18px}
+    .presets{grid-template-columns:repeat(2,1fr)}
+    .readout{padding:12px 14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .start-btn:hover{filter:none}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">高中物理｜克卜勒行星運動定律</p>
+    <h1>橢圓軌道：近太陽時跑得快</h1>
+    <p class="subtitle">太陽不在橢圓中心，而在一個焦點上。拉動離心率，讓軌道變扁，觀察行星在近日點加速、遠日點減速——相同時間掃過的面積卻永遠相等。</p>
+  </header>
+
+  <div class="layout">
+    <section class="stage" aria-label="橢圓軌道動畫">
+      <canvas id="orbit" width="960" height="720"></canvas>
+      <div class="stage-bar">
+        <div class="orbit-name"><span class="tag" id="orbitTag">地球</span><span id="orbitDesc">a = 1.00 AU，e = 0.017</span></div>
+        <div class="elapsed">已運行 <strong id="elapsed">0 天</strong></div>
+      </div>
+      <div class="stage-tools">
+        <button class="tool-btn" id="pauseBtn" type="button">⏸ 暫停</button>
+        <button class="tool-btn" id="resetBtn" type="button">↺ 回到近日點</button>
+        <button class="tool-btn" id="sectorBtn" type="button" aria-pressed="false">等面積扇形</button>
+        <button class="tool-btn" id="arrowBtn" type="button" aria-pressed="true">速率箭頭</button>
+        <button class="tool-btn" id="abcBtn" type="button" aria-pressed="true">a、b、c 標示</button>
+      </div>
+      <p class="stage-note">太陽與行星的大小未依比例繪製；軌道形狀、位置與快慢依克卜勒定律計算。1 AU ＝ 地球到太陽的平均距離。</p>
+    </section>
+
+    <div>
+      <section class="panel" aria-label="軌道控制">
+        <h2>選一個真實軌道，或自己拉</h2>
+        <div class="presets" id="presets">
+          <button class="preset" type="button" data-name="水星" data-a="0.387" data-e="0.206" aria-pressed="false">水星<small>e = 0.206</small></button>
+          <button class="preset" type="button" data-name="地球" data-a="1" data-e="0.017" aria-pressed="true">地球<small>e = 0.017</small></button>
+          <button class="preset" type="button" data-name="火星" data-a="1.524" data-e="0.093" aria-pressed="false">火星<small>e = 0.093</small></button>
+          <button class="preset" type="button" data-name="哈雷彗星" data-a="17.8" data-e="0.967" aria-pressed="false">哈雷彗星<small>e = 0.967</small></button>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-line">
+            <label for="eSlider">離心率 e（軌道多扁）</label>
+            <span class="slider-value" id="eValue">0.017</span>
+          </div>
+          <div class="slider-hint">e = 0 是圓；e 越接近 1，橢圓越扁，近日點與遠日點差距越大。</div>
+          <input type="range" id="eSlider" min="0" max="0.97" step="0.001" value="0.017" aria-label="離心率" />
+          <div class="slider-ends"><span>0（圓）</span><span>0.97（很扁）</span></div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-line">
+            <label for="aSlider">半長軸 a（軌道多大）</label>
+            <span class="slider-value" id="aValue">1.00 AU</span>
+          </div>
+          <div class="slider-hint">a 決定週期：T² ∝ a³，與離心率無關。</div>
+          <input type="range" id="aSlider" min="0" max="1000" step="1" value="0" aria-label="半長軸" />
+          <div class="slider-ends"><span>0.30 AU</span><span>20 AU</span></div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-line">
+            <label for="speedSlider">動畫速度</label>
+            <span class="slider-value" id="speedValue">×1</span>
+          </div>
+          <div class="slider-hint">×1 時，地球繞一圈約 10 秒；哈雷彗星會自動加快。</div>
+          <input type="range" id="speedSlider" min="0" max="1000" step="1" value="0" aria-label="動畫速度" />
+          <div class="slider-ends"><span>×0.25</span><span>×64</span></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="即時數值">
+        <h2>即時數值</h2>
+        <div class="readouts">
+          <div class="readout">
+            <div class="r-label">目前距離 r（到太陽）</div>
+            <div class="r-num" id="roR">—</div>
+          </div>
+          <div class="readout">
+            <div class="r-label">目前速率 v</div>
+            <div class="r-num" id="roV">—</div>
+          </div>
+          <div class="readout hot">
+            <div class="r-label">近日點（最近、最快）</div>
+            <div class="r-num" id="roVp">—</div>
+            <div class="r-sub" id="roRp">—</div>
+          </div>
+          <div class="readout cool">
+            <div class="r-label">遠日點（最遠、最慢）</div>
+            <div class="r-num" id="roVa">—</div>
+            <div class="r-sub" id="roRa">—</div>
+          </div>
+          <div class="readout">
+            <div class="r-label">速率比 v<sub>近</sub> / v<sub>遠</sub></div>
+            <div class="r-num" id="roRatio">—</div>
+          </div>
+          <div class="readout">
+            <div class="r-label">週期 T</div>
+            <div class="r-num" id="roT">—</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel quiz-panel" aria-label="先猜再看">
+    <h2>先猜再看（課堂提問）</h2>
+    <div class="quiz-grid">
+      <article class="quiz-card" id="quiz1">
+        <p class="quiz-q">① e = 0.6 時，近日點速率是遠日點的幾倍？</p>
+        <p class="quiz-setup">按下開始，軌道變成 a = 1 AU、e = 0.6，速率數值先遮住。讓全班先猜，再點答案揭曉。</p>
+        <div class="quiz-options">
+          <button class="quiz-opt" type="button" data-correct="false">1.5 倍</button>
+          <button class="quiz-opt" type="button" data-correct="false">2 倍</button>
+          <button class="quiz-opt" type="button" data-correct="true">4 倍</button>
+          <button class="quiz-opt" type="button" data-correct="false">6 倍</button>
+        </div>
+        <p class="quiz-feedback"><strong>答案：4 倍。</strong>由等面積定律（角動量守恆），v<sub>近</sub>/v<sub>遠</sub> = r<sub>遠</sub>/r<sub>近</sub> = (1+e)/(1−e) = 1.6/0.4 = 4。看即時數值：近日點約 59.6 km/s，遠日點約 14.9 km/s。</p>
+        <button class="start-btn" type="button">開始猜（遮住數值）</button>
+      </article>
+
+      <article class="quiz-card" id="quiz2">
+        <p class="quiz-q">② 半長軸 a 變成 4 倍，週期變成幾倍？</p>
+        <p class="quiz-setup">按下開始，a 從 1 AU 拉到 4 AU，週期先遮住。提示：想想 T² 和 a³ 的關係。</p>
+        <div class="quiz-options">
+          <button class="quiz-opt" type="button" data-correct="false">4 倍</button>
+          <button class="quiz-opt" type="button" data-correct="true">8 倍</button>
+          <button class="quiz-opt" type="button" data-correct="false">16 倍</button>
+          <button class="quiz-opt" type="button" data-correct="false">64 倍</button>
+        </div>
+        <p class="quiz-feedback"><strong>答案：8 倍。</strong>克卜勒第三定律 T² ∝ a³，所以 T ∝ a<sup>3/2</sup>；a 變 4 倍，T 變 4<sup>3/2</sup> = 8 倍，從 1 年變成 8 年。</p>
+        <button class="start-btn" type="button">開始猜（遮住週期）</button>
+      </article>
+
+      <article class="quiz-card" id="quiz3">
+        <p class="quiz-q">③ 相同時間內，近日點附近與遠日點附近掃過的面積，誰大？</p>
+        <p class="quiz-setup">按下開始，軌道變扁（e = 0.7）。先憑直覺猜，揭曉時會打開等面積扇形驗證。</p>
+        <div class="quiz-options">
+          <button class="quiz-opt" type="button" data-correct="false">近日點附近比較大（跑得快）</button>
+          <button class="quiz-opt" type="button" data-correct="true">一樣大</button>
+          <button class="quiz-opt" type="button" data-correct="false">遠日點附近比較大（半徑長）</button>
+        </div>
+        <p class="quiz-feedback"><strong>答案：一樣大。</strong>這正是克卜勒第二定律。圖中 12 個扇形各代表 T/12 的時間：近日點附近弧長長但半徑短，遠日點附近弧長短但半徑長，面積恰好相等。</p>
+        <button class="start-btn" type="button">開始猜</button>
+      </article>
+    </div>
+  </section>
+
+  <section class="laws" aria-label="克卜勒三定律整理">
+    <article class="law">
+      <h3>第一定律｜軌道定律</h3>
+      <p>行星軌道是橢圓，太陽位於其中一個焦點。半長軸 a、半短軸 b、焦距的一半 c 滿足 <span class="formula">a² = b² + c²</span>，離心率 <span class="formula">e = c/a</span>。</p>
+    </article>
+    <article class="law">
+      <h3>第二定律｜等面積定律</h3>
+      <p>太陽與行星的連線在相同時間掃過相同面積。所以近日點速率最大、遠日點最小，且 <span class="formula">v<sub>近</sub>/v<sub>遠</sub> = (1+e)/(1−e)</span>。</p>
+    </article>
+    <article class="law">
+      <h3>第三定律｜週期定律</h3>
+      <p>週期平方與半長軸立方成正比：<span class="formula">T² ∝ a³</span>。以地球為單位，T（年）² = a（AU）³，只由 a 決定，與 e 無關。</p>
+    </article>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var V_EARTH = 29.78; /* km/s，地球圓軌道速率 */
+
+  var state = {
+    a: 1,          /* AU */
+    e: 0.017,
+    M: 0,          /* 平近點角 rad */
+    tYears: 0,
+    speed: 1,
+    playing: true,
+    showSectors: false,
+    showArrow: true,
+    showABC: true,
+    name: "地球",
+    mask: {},      /* 被遮住的數值 key */
+    trail: []
+  };
+
+  var canvas = document.getElementById("orbit");
+  var ctx = canvas.getContext("2d");
+
+  var els = {
+    tag: document.getElementById("orbitTag"),
+    desc: document.getElementById("orbitDesc"),
+    elapsed: document.getElementById("elapsed"),
+    pauseBtn: document.getElementById("pauseBtn"),
+    resetBtn: document.getElementById("resetBtn"),
+    sectorBtn: document.getElementById("sectorBtn"),
+    arrowBtn: document.getElementById("arrowBtn"),
+    abcBtn: document.getElementById("abcBtn"),
+    eSlider: document.getElementById("eSlider"),
+    aSlider: document.getElementById("aSlider"),
+    speedSlider: document.getElementById("speedSlider"),
+    eValue: document.getElementById("eValue"),
+    aValue: document.getElementById("aValue"),
+    speedValue: document.getElementById("speedValue"),
+    roR: document.getElementById("roR"),
+    roV: document.getElementById("roV"),
+    roVp: document.getElementById("roVp"),
+    roRp: document.getElementById("roRp"),
+    roVa: document.getElementById("roVa"),
+    roRa: document.getElementById("roRa"),
+    roRatio: document.getElementById("roRatio"),
+    roT: document.getElementById("roT")
+  };
+
+  /* ---------- 物理 ---------- */
+  function periodYears(a){ return Math.pow(a, 1.5); }
+  function solveE(M, e){
+    var E = e < 0.8 ? M : Math.PI;
+    for (var i = 0; i < 12; i++){
+      var f = E - e * Math.sin(E) - M;
+      var fp = 1 - e * Math.cos(E);
+      var d = -f / fp;
+      E += d;
+      if (Math.abs(d) < 1e-10) break;
+    }
+    return E;
+  }
+  /* 以太陽（焦點）為原點的座標，單位 AU；近日點在 +x 方向 */
+  function posAt(M, a, e){
+    var E = solveE(M, e);
+    var b = a * Math.sqrt(1 - e * e);
+    return { x: a * (Math.cos(E) - e), y: b * Math.sin(E), E: E };
+  }
+  function speedAt(r, a){ return V_EARTH * Math.sqrt(2 / r - 1 / a); }
+
+  /* ---------- 格式化 ---------- */
+  function fmt(x, digits){
+    if (x >= 100) return x.toFixed(0);
+    if (x >= 10) return x.toFixed(1);
+    return x.toFixed(digits == null ? 2 : digits);
+  }
+  function masked(key){ return !!state.mask[key]; }
+  function numHTML(key, value, unit){
+    if (masked(key)) return '<span class="masked">？？？</span>';
+    return value + (unit ? '<span class="unit">' + unit + "</span>" : "");
+  }
+
+  /* ---------- 畫布尺寸 ---------- */
+  var view = { w: 960, h: 720 };
+  function resize(){
+    var rect = canvas.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    view.w = Math.max(320, rect.width);
+    view.h = Math.max(240, rect.height);
+    canvas.width = Math.round(view.w * dpr);
+    canvas.height = Math.round(view.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  window.addEventListener("resize", resize);
+
+  /* 星星（固定種子，避免閃爍） */
+  var stars = [];
+  (function(){
+    var seed = 42;
+    function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    for (var i = 0; i < 130; i++) stars.push({ x: rnd(), y: rnd(), r: 0.6 + rnd() * 1.4, a: 0.25 + rnd() * 0.6 });
+  })();
+
+  function draw(){
+    var a = state.a, e = state.e;
+    var b = a * Math.sqrt(1 - e * e);
+    var c = a * e;
+    var W = view.w, H = view.h;
+    ctx.clearRect(0, 0, W, H);
+
+    for (var i = 0; i < stars.length; i++){
+      var s = stars[i];
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(220,235,251," + s.a + ")";
+      ctx.fill();
+    }
+
+    /* 座標換算：橢圓中心置於畫布中心 */
+    var pad = 46;
+    var scale = Math.min((W - pad * 2) / (2 * a), (H - pad * 2) / (2 * Math.max(b, a * 0.18)));
+    var cx = W / 2, cy = H / 2;
+    function px(xAU){ return cx + (xAU + c) * scale; } /* xAU 以太陽為原點；中心在 -c */
+    function py(yAU){ return cy - yAU * scale; }
+    var sunX = px(0), sunY = py(0);
+    var centerX = px(-c), centerY = cy;
+
+    /* 等面積扇形：12 等份時間 */
+    if (state.showSectors){
+      var N = 12;
+      for (var k = 0; k < N; k++){
+        var M0 = k * Math.PI * 2 / N, M1 = (k + 1) * Math.PI * 2 / N;
+        ctx.beginPath();
+        ctx.moveTo(sunX, sunY);
+        for (var j = 0; j <= 24; j++){
+          var p = posAt(M0 + (M1 - M0) * j / 24, a, e);
+          ctx.lineTo(px(p.x), py(p.y));
+        }
+        ctx.closePath();
+        ctx.fillStyle = k % 2 === 0 ? "rgba(43,179,191,0.20)" : "rgba(245,154,78,0.20)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(220,235,251,0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        var pd = posAt(M0, a, e);
+        ctx.beginPath();
+        ctx.arc(px(pd.x), py(pd.y), 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#dcebfb";
+        ctx.fill();
+      }
+    }
+
+    /* 軌道 */
+    ctx.beginPath();
+    ctx.ellipse(centerX, centerY, a * scale, b * scale, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(143,230,238,0.85)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    /* 近日點 / 遠日點標記 */
+    var rp = a * (1 - e), ra = a * (1 + e);
+    if (e > 0.02){
+      ctx.font = "700 16px 'Noto Sans TC', sans-serif";
+      ctx.beginPath(); ctx.arc(px(rp), cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#f59a4e"; ctx.fill();
+      ctx.fillStyle = "#ffd9ae";
+      ctx.fillText("近日點", px(rp) - 24, cy + 34);
+      ctx.beginPath(); ctx.arc(px(-ra), cy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#8fe6ee"; ctx.fill();
+      ctx.fillStyle = "#c9f2f7";
+      ctx.fillText("遠日點", px(-ra) - 24, cy + 34);
+    }
+
+    /* 行星位置 */
+    var pos = posAt(state.M, a, e);
+    var rNow = Math.hypot(pos.x, pos.y);
+    var planetX = px(pos.x), planetY = py(pos.y);
+
+    /* 太陽—行星連線 */
+    ctx.beginPath();
+    ctx.moveTo(sunX, sunY);
+    ctx.lineTo(planetX, planetY);
+    ctx.strokeStyle = "rgba(255,217,174,0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (!masked("r")){
+      ctx.font = "700 16px 'Noto Sans TC', sans-serif";
+      ctx.fillStyle = "#ffd9ae";
+      ctx.fillText("r", (sunX + planetX) / 2 + 6, (sunY + planetY) / 2 - 6);
+    }
+
+    /* 軌跡殘影 */
+    for (var t = 0; t < state.trail.length; t++){
+      var tp = state.trail[t];
+      ctx.beginPath();
+      ctx.arc(px(tp.x), py(tp.y), 3, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(143,230,238," + (0.05 + 0.3 * t / state.trail.length) + ")";
+      ctx.fill();
+    }
+
+    /* 太陽 */
+    var sunR = Math.max(9, Math.min(28, rp * scale * 0.42));
+    var glow = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 3.2);
+    glow.addColorStop(0, "rgba(255,196,86,0.55)");
+    glow.addColorStop(1, "rgba(255,196,86,0)");
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = glow; ctx.fill();
+    var sunGrad = ctx.createRadialGradient(sunX - sunR * 0.3, sunY - sunR * 0.3, sunR * 0.2, sunX, sunY, sunR);
+    sunGrad.addColorStop(0, "#fff3c4");
+    sunGrad.addColorStop(0.6, "#ffc456");
+    sunGrad.addColorStop(1, "#f08c1e");
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+    ctx.fillStyle = sunGrad; ctx.fill();
+    ctx.font = "700 16px 'Noto Sans TC', sans-serif";
+    ctx.fillStyle = "#ffe9bd";
+    ctx.fillText("太陽（焦點）", sunX - 40, sunY - sunR - 12);
+
+    /* a、b、c 標示（近圓軌道也畫：a ≈ b、c ≈ 0） */
+    if (state.showABC){
+      ctx.lineWidth = 1.6;
+      ctx.font = "700 17px 'Noto Sans TC', sans-serif";
+      var aY = cy + 22;
+      ctx.strokeStyle = "rgba(143,230,238,0.75)";
+      ctx.beginPath(); ctx.moveTo(centerX, aY); ctx.lineTo(px(a - c), aY); ctx.stroke();
+      ctx.fillStyle = "#8fe6ee";
+      ctx.fillText("a", (centerX + px(a - c)) / 2 - 5, aY + 20);
+      ctx.strokeStyle = "rgba(180,220,160,0.8)";
+      ctx.beginPath(); ctx.moveTo(centerX, cy); ctx.lineTo(centerX, py(b)); ctx.stroke();
+      ctx.fillStyle = "#b4dca0";
+      ctx.fillText("b", centerX + 8, (cy + py(b)) / 2);
+      var cY = cy - 22;
+      ctx.strokeStyle = "rgba(245,154,78,0.95)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(centerX, cY); ctx.lineTo(sunX, cY);
+      ctx.moveTo(centerX, cY - 6); ctx.lineTo(centerX, cY + 6);
+      ctx.moveTo(sunX, cY - 6); ctx.lineTo(sunX, cY + 6);
+      ctx.stroke();
+      ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#f59a4e";
+      if (e < 0.12){
+        /* c 太短：標籤拉到左上方，用引線指回線段 */
+        var cLabelX = centerX - 52, cLabelY = cY - 26;
+        ctx.strokeStyle = "rgba(245,154,78,0.7)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cLabelX + 14, cLabelY + 4);
+        ctx.lineTo((centerX + sunX) / 2, cY - 4);
+        ctx.stroke();
+        ctx.fillText("c", cLabelX, cLabelY + 6);
+      } else {
+        ctx.fillText("c", (centerX + sunX) / 2 - 5, cY - 10);
+      }
+      if (e > 0.05){
+        ctx.beginPath(); ctx.arc(px(-2 * c), cy, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(220,235,251,0.8)"; ctx.fill();
+        ctx.font = "500 14px 'Noto Sans TC', sans-serif";
+        ctx.fillStyle = "rgba(220,235,251,0.75)";
+        ctx.fillText("另一焦點", px(-2 * c) - 28, cy - 14);
+      }
+      ctx.beginPath(); ctx.arc(centerX, cy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#dcebfb"; ctx.fill();
+      ctx.strokeStyle = "rgba(7,20,38,0.8)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.font = "500 14px 'Noto Sans TC', sans-serif";
+      ctx.fillStyle = "rgba(220,235,251,0.9)";
+      if (e < 0.12){
+        ctx.strokeStyle = "rgba(220,235,251,0.6)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(centerX - 52, cy + 2);
+        ctx.lineTo(centerX - 6, cy);
+        ctx.stroke();
+        ctx.fillText("中心", centerX - 84, cy + 5);
+      } else {
+        ctx.fillText("中心", centerX - 42, cy + 5);
+      }
+    }
+
+    /* 速率箭頭 */
+    var vNow = speedAt(rNow, a);
+    if (state.showArrow && !masked("v")){
+      var dEdM = 1 / (1 - e * Math.cos(pos.E));
+      var vx = -a * Math.sin(pos.E) * dEdM;
+      var vy = b * Math.cos(pos.E) * dEdM;
+      var vlen = Math.hypot(vx, vy) || 1;
+      var arrowLen = Math.min(170, vNow * 2.6);
+      var ax = planetX + vx / vlen * arrowLen;
+      var ay = planetY - vy / vlen * arrowLen;
+      ctx.beginPath();
+      ctx.moveTo(planetX, planetY);
+      ctx.lineTo(ax, ay);
+      ctx.strokeStyle = "#f59a4e";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      var ang = Math.atan2(ay - planetY, ax - planetX);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax - 15 * Math.cos(ang - 0.42), ay - 15 * Math.sin(ang - 0.42));
+      ctx.lineTo(ax - 15 * Math.cos(ang + 0.42), ay - 15 * Math.sin(ang + 0.42));
+      ctx.closePath();
+      ctx.fillStyle = "#f59a4e";
+      ctx.fill();
+      ctx.font = "900 18px 'Noto Sans TC', sans-serif";
+      ctx.fillText("v", ax + 8, ay - 8);
+    }
+
+    /* 行星 */
+    var pGrad = ctx.createRadialGradient(planetX - 4, planetY - 4, 2, planetX, planetY, 13);
+    pGrad.addColorStop(0, "#d9fbff");
+    pGrad.addColorStop(0.55, "#2bb3bf");
+    pGrad.addColorStop(1, "#0e7c86");
+    ctx.beginPath(); ctx.arc(planetX, planetY, 12, 0, Math.PI * 2);
+    ctx.fillStyle = pGrad; ctx.fill();
+    ctx.strokeStyle = "rgba(220,235,251,0.8)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    return { r: rNow, v: vNow };
+  }
+
+  /* ---------- 數值面板 ---------- */
+  function updateReadouts(now){
+    var a = state.a, e = state.e;
+    var rp = a * (1 - e), ra = a * (1 + e);
+    var vp = speedAt(rp, a), va = speedAt(ra, a);
+    var T = periodYears(a);
+    els.roR.innerHTML = numHTML("r", fmt(now.r, 3), "AU");
+    els.roV.innerHTML = numHTML("v", fmt(now.v, 1), "km/s");
+    els.roVp.innerHTML = numHTML("vp", fmt(vp, 1), "km/s");
+    els.roRp.innerHTML = masked("rp") ? "距離 <span class='masked'>？？？</span>" : "距離 r<sub>近</sub> = " + fmt(rp, 3) + " AU";
+    els.roVa.innerHTML = numHTML("va", fmt(va, 1), "km/s");
+    els.roRa.innerHTML = masked("ra") ? "距離 <span class='masked'>？？？</span>" : "距離 r<sub>遠</sub> = " + fmt(ra, 3) + " AU";
+    els.roRatio.innerHTML = numHTML("ratio", fmt(vp / va, 2), "倍");
+    els.roT.innerHTML = numHTML("T", T < 1 ? fmt(T * 365.25, 0) : fmt(T, 2), T < 1 ? "天" : "年");
+    els.elapsed.textContent = state.tYears < 1
+      ? fmt(state.tYears * 365.25, 0) + " 天"
+      : fmt(state.tYears, 2) + " 年";
+  }
+
+  function updateLabels(){
+    els.tag.textContent = state.name;
+    els.desc.textContent = "a = " + fmt(state.a, 2) + " AU，e = " + state.e.toFixed(3);
+    els.eValue.textContent = state.e.toFixed(3);
+    els.aValue.textContent = fmt(state.a, 2) + " AU";
+    var sp = state.speed;
+    els.speedValue.textContent = "×" + (sp < 1 ? sp.toFixed(2) : (Math.abs(sp - Math.round(sp)) < 0.05 ? String(Math.round(sp)) : fmt(sp, 1)));
+  }
+
+  /* ---------- 滑桿（對數刻度） ---------- */
+  function logSlider(el, min, max){
+    return {
+      get: function(){ return min * Math.pow(max / min, el.value / 1000); },
+      set: function(v){ el.value = Math.round(1000 * Math.log(v / min) / Math.log(max / min)); },
+      paint: function(){ el.style.setProperty("--fill", (el.value / 10) + "%"); }
+    };
+  }
+  var aCtl = logSlider(els.aSlider, 0.3, 20);
+  var speedCtl = logSlider(els.speedSlider, 0.25, 64);
+  function paintE(){ els.eSlider.style.setProperty("--fill", (els.eSlider.value / 0.97 * 100) + "%"); }
+
+  function clearPresetSelection(){
+    var btns = document.querySelectorAll(".preset");
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-pressed", "false");
+  }
+  function syncControls(){
+    els.eSlider.value = state.e;
+    aCtl.set(state.a);
+    speedCtl.set(state.speed);
+    paintE(); aCtl.paint(); speedCtl.paint();
+    updateLabels();
+  }
+  function setOrbit(a, e, name, resetPhase){
+    state.a = a; state.e = e; state.name = name;
+    if (resetPhase){ state.M = 0; state.tYears = 0; state.trail = []; }
+    syncControls();
+  }
+
+  els.eSlider.addEventListener("input", function(){
+    state.e = parseFloat(els.eSlider.value);
+    state.name = "自訂軌道";
+    clearPresetSelection();
+    paintE(); updateLabels();
+  });
+  els.aSlider.addEventListener("input", function(){
+    state.a = aCtl.get();
+    state.name = "自訂軌道";
+    clearPresetSelection();
+    aCtl.paint(); updateLabels();
+  });
+  els.speedSlider.addEventListener("input", function(){
+    state.speed = speedCtl.get();
+    speedCtl.paint(); updateLabels();
+  });
+
+  document.getElementById("presets").addEventListener("click", function(ev){
+    var btn = ev.target.closest(".preset");
+    if (!btn) return;
+    clearPresetSelection();
+    btn.setAttribute("aria-pressed", "true");
+    var a = parseFloat(btn.dataset.a), e = parseFloat(btn.dataset.e);
+    /* 哈雷彗星週期 75 年，自動加快，約 24 秒繞一圈 */
+    if (a > 5) state.speed = 32;
+    setOrbit(a, e, btn.dataset.name, true);
+    state.playing = true;
+    els.pauseBtn.textContent = "⏸ 暫停";
+  });
+
+  /* ---------- 畫布工具列 ---------- */
+  els.pauseBtn.addEventListener("click", function(){
+    state.playing = !state.playing;
+    els.pauseBtn.textContent = state.playing ? "⏸ 暫停" : "▶ 繼續";
+  });
+  els.resetBtn.addEventListener("click", function(){
+    state.M = 0; state.tYears = 0; state.trail = [];
+  });
+  function toggleBtn(btn, key){
+    btn.addEventListener("click", function(){
+      state[key] = !state[key];
+      btn.setAttribute("aria-pressed", String(state[key]));
+    });
+  }
+  toggleBtn(els.sectorBtn, "showSectors");
+  toggleBtn(els.arrowBtn, "showArrow");
+  toggleBtn(els.abcBtn, "showABC");
+  function setToggle(btn, key, val){
+    state[key] = val;
+    btn.setAttribute("aria-pressed", String(val));
+  }
+
+  /* ---------- 先猜再看 ---------- */
+  var quizzes = [
+    {
+      id: "quiz1",
+      startLabel: "開始猜（遮住數值）",
+      setup: function(){
+        setOrbit(1, 0.6, "先猜再看 ①", true);
+        state.mask = { v: 1, vp: 1, va: 1, rp: 1, ra: 1, ratio: 1 };
+      }
+    },
+    {
+      id: "quiz2",
+      startLabel: "開始猜（遮住週期）",
+      setup: function(){
+        setOrbit(4, 0.3, "先猜再看 ②", true);
+        state.mask = { T: 1 };
+      }
+    },
+    {
+      id: "quiz3",
+      startLabel: "開始猜",
+      setup: function(){
+        setOrbit(1, 0.7, "先猜再看 ③", true);
+        state.mask = {};
+        setToggle(els.sectorBtn, "showSectors", false);
+      },
+      reveal: function(){
+        setToggle(els.sectorBtn, "showSectors", true);
+      }
+    }
+  ];
+
+  quizzes.forEach(function(q){
+    var card = document.getElementById(q.id);
+    var startBtn = card.querySelector(".start-btn");
+    var opts = card.querySelectorAll(".quiz-opt");
+    startBtn.addEventListener("click", function(){
+      quizzes.forEach(function(other){
+        var c = document.getElementById(other.id);
+        c.classList.remove("active", "done");
+        c.querySelector(".start-btn").textContent = other.startLabel;
+        c.querySelectorAll(".quiz-opt").forEach(function(o){
+          o.disabled = false;
+          o.classList.remove("correct", "wrong");
+        });
+      });
+      q.setup();
+      clearPresetSelection();
+      state.playing = true;
+      els.pauseBtn.textContent = "⏸ 暫停";
+      card.classList.add("active");
+      startBtn.textContent = "重新開始這一題";
+      document.querySelector(".stage").scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    opts.forEach(function(opt){
+      opt.addEventListener("click", function(){
+        if (!card.classList.contains("active")) return;
+        var isCorrect = opt.dataset.correct === "true";
+        opts.forEach(function(o){
+          o.disabled = true;
+          if (o.dataset.correct === "true") o.classList.add("correct");
+        });
+        if (!isCorrect) opt.classList.add("wrong");
+        state.mask = {};
+        if (q.reveal) q.reveal();
+        card.classList.remove("active");
+        card.classList.add("done");
+        startBtn.textContent = "再玩一次";
+      });
+    });
+  });
+
+  /* ---------- 主迴圈 ---------- */
+  var lastTime = null;
+  var trailTimer = 0;
+  function frame(now){
+    requestAnimationFrame(frame);
+    if (lastTime == null) lastTime = now;
+    var dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (state.playing){
+      var yearsPerSec = state.speed / 10; /* ×1：地球 10 秒一圈 */
+      var dYears = dt * yearsPerSec;
+      state.tYears += dYears;
+      state.M = (state.M + Math.PI * 2 * dYears / periodYears(state.a)) % (Math.PI * 2);
+      trailTimer += dt;
+      if (trailTimer > 0.04){
+        trailTimer = 0;
+        var p = posAt(state.M, state.a, state.e);
+        state.trail.push({ x: p.x, y: p.y });
+        if (state.trail.length > 42) state.trail.shift();
+      }
+    }
+    var current = draw();
+    updateReadouts(current);
+  }
+
+  resize();
+  syncControls();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
